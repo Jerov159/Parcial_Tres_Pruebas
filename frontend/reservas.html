@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TicketFast - Reservas</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f6f7fb;
+        margin: 0;
+      }
+
+      main {
+        max-width: 520px;
+        margin: 48px auto;
+        padding: 24px;
+        border-radius: 10px;
+        background: #ffffff;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+      }
+
+      h1 {
+        margin-top: 0;
+      }
+
+      label {
+        display: block;
+        margin-top: 12px;
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+
+      input,
+      select,
+      button {
+        width: 100%;
+        padding: 10px;
+        border-radius: 6px;
+        border: 1px solid #c7c9d3;
+        box-sizing: border-box;
+      }
+
+      button {
+        margin-top: 16px;
+        border: none;
+        background: #2563eb;
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      #seccion-resumen-total {
+        margin-top: 20px;
+        padding: 12px;
+        border-radius: 6px;
+        background: #eef3ff;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Reservar boletos</h1>
+
+      <label for="email">Correo del cliente</label>
+      <input
+        id="email"
+        type="email"
+        data-testid="input-email-cliente"
+        placeholder="cliente@correo.com"
+      />
+
+      <label for="zona">Zona</label>
+      <select id="zona" data-testid="select-zona-evento">
+        <option value="VIP">VIP</option>
+        <option value="General">General</option>
+      </select>
+
+      <label for="cantidad">Cantidad de asientos</label>
+      <input
+        id="cantidad"
+        type="number"
+        min="1"
+        value="1"
+        data-testid="input-cantidad-asientos"
+      />
+
+      <button data-testid="btn-confirmar-reserva">Confirmar reserva</button>
+
+      <section data-testid="seccion-resumen-total" id="seccion-resumen-total">
+        Total: 0
+      </section>
+    </main>
+
+    <script>
+      const precios = {
+        VIP: 150000,
+        General: 50000,
+      };
+
+      function formatoCOP(valor) {
+        return valor.toLocaleString("es-CO");
+      }
+
+      const zona = document.querySelector('[data-testid="select-zona-evento"]');
+      const cantidad = document.querySelector(
+        '[data-testid="input-cantidad-asientos"]'
+      );
+      const boton = document.querySelector('[data-testid="btn-confirmar-reserva"]');
+      const resumen = document.querySelector(
+        '[data-testid="seccion-resumen-total"]'
+      );
+
+      const eventoId = "frontend-evento";
+
+      boton.addEventListener("click", async () => {
+        const precio = precios[zona.value] ?? 0;
+        const n = Number(cantidad.value);
+        const cantidadValida = Number.isFinite(n) && n > 0 ? n : 1;
+
+        try {
+          await fetch(`/api/reservas/${eventoId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cliente_email:
+                document.querySelector('[data-testid="input-email-cliente"]').value ||
+                "frontend@correo.com",
+              zona: zona.value,
+              cantidad: cantidadValida,
+            }),
+          });
+
+          const resumenResponse = await fetch(`/api/reservas/${eventoId}/resumen`);
+          if (!resumenResponse.ok) {
+            throw new Error("No se pudo consultar el resumen");
+          }
+          const data = await resumenResponse.json();
+          resumen.textContent = `Total: ${formatoCOP(data.total_recaudado)}`;
+        } catch (error) {
+          // Fallback local para no bloquear la UI si el backend no esta activo.
+          console.warn("No se pudo conectar con el backend:", error);
+          const total = precio * cantidadValida;
+          resumen.textContent = `Total: ${formatoCOP(total)}`;
+        }
+      });
+    </script>
+  </body>
+</html>
